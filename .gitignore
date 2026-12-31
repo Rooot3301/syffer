@@ -18,9 +18,7 @@ venv/
 env/
 
 # Sorties de Syffer (pcap et rapports générés)
-extract/*
-!extract/.gitkeep
-!extract/Exemple
+extract/
 
 # IDE / OS
 .vscode/

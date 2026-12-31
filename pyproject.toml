@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "syffer"
-version = "0.3.0"
-description = "Outil de recon reseau CLI (capture de paquets, scan ARP, infos reseau)."
+dynamic = ["version"]
+description = "Outil de recon reseau CLI (capture de paquets, scan ARP, scan nmap, geolocalisation)."
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.10,<4"
@@ -37,6 +37,7 @@ dev = [
   "pytest>=8,<9",
   "pytest-mock>=3.12,<4",
   "pytest-cov>=5,<7",
+  "ruff>=0.6",
 ]
 
 [project.scripts]
@@ -46,6 +47,9 @@ syffer = "syffer.__main__:main"
 Homepage = "https://github.com/Rooot3301/SYFFER"
 Repository = "https://github.com/Rooot3301/SYFFER"
 
+[tool.hatch.version]
+path = "syffer/__init__.py"
+
 [tool.hatch.build.targets.wheel]
 packages = ["syffer"]
 
@@ -53,3 +57,10 @@ packages = ["syffer"]
 minversion = "8.0"
 testpaths = ["tests"]
 addopts = "-ra -q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

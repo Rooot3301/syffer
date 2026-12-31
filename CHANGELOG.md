@@ -1,8 +1,25 @@
 # Changelog
 
+## 0.4.0 - 2026-12-31
+
+### Corrections
+- Le premier paquet d'une capture (index 0) est de nouveau consultable.
+- Une bannière ou un nom contenant des crochets ne fait plus échouer
+  l'affichage, et les séquences de contrôle du terminal sont retirées.
+- Les résultats des scripts NSE rattachés à un port sont affichés et
+  exportés (nouvelle colonne `scripts` en csv).
+- La passerelle par défaut est détectée.
+- Le scan ARP n'affiche plus la MAC à la place d'un fabricant inconnu.
+- Les opérateurs `&` et `|` sont acceptés dans les filtres BPF, et un
+  filtre refusé par libpcap donne un message clair.
+- Un nom d'hôte très long ne fait plus perdre le résultat d'un scan nmap.
+
+### Interne
+- Code dédupliqué, README raccourci, `ruff` ajouté aux outils de dev.
+
 ## 0.3.0 - 2026-09-24
 
-### Ajouts (Phase 1 — port scan + fingerprinting)
+### Ajouts
 - Nouvelle option de menu "Scan avancé (nmap)" avec 5 profils
   prédéfinis (Quick, Full TCP, Service+Version, OS Detection,
   Aggressive) + mode Custom (checkbox de flags + ports validés).
@@ -54,7 +71,7 @@
 - Export unifié en txt / json / csv pour tous les types de résultats.
 - Logging structuré avec mode verbeux activable via l'option
   "Paramètres" du menu.
-- Wrapper `ExternalTool` préparé pour brancher nmap en Phase 1.
+- Wrapper `ExternalTool` pour les outils externes.
 - Suite de tests `pytest` couvrant validation, exporter, formatters,
   handlers du menu (mocks scapy/psutil/requests, aucun droit admin
   requis).
