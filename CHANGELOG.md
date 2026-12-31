@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.5.0 - 2026-12-31
+
+### Ajouts
+- Commandes directes : `scan`, `nmap`, `capture`, `info`, `geo` et `diff`,
+  avec sortie `--json`, `--csv` ou rapport `-o`.
+- Comparaison de deux scans ARP ou nmap. Seuls les ports couverts par les
+  deux scans sont comparés.
+- Recherche des CVE connues pour les versions détectées (NVD).
+- Rapport HTML autonome.
+- Scan nmap d'une machine choisie dans le résultat d'un scan ARP.
+- Barre de progression pendant les scans nmap.
+- Choix de l'interface et durée maximale pour la capture.
+- Tests automatiques sous Linux et Windows.
+
+### Corrections
+- Le délai dépend du profil : le scan des 65535 ports n'est plus coupé
+  au bout de 5 minutes.
+- Les cibles IPv6 sont scannées avec l'option `-6`.
+- Une cible qui ne répond pas au ping peut être rescannée sans cette étape.
+- Le csv contient les scripts liés à la machine et les machines sans port.
+- Un nom introuvable donne une erreur au lieu d'un résultat vide.
+
+### Changements
+- Les textes de l'interface ont leurs accents.
+- L'option « Adresse IP locale » du menu est retirée : l'information est
+  dans « Informations réseau de la machine ».
+- Les messages passent sur la sortie d'erreur.
+
 ## 0.4.0 - 2026-12-31
 
 ### Corrections
