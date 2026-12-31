@@ -19,6 +19,7 @@ def _parse_port(elem: ET.Element) -> NmapPort:
         version=service_elem.get("version") if service_elem is not None else None,
         banner=None,
         scripts=_parse_scripts(elem),
+        cpes=tuple(c.text for c in elem.findall("service/cpe") if c.text),
     )
 
 
@@ -84,7 +85,7 @@ def parse_xml(xml_bytes: bytes, target: str = "", profile: str = "") -> NmapScan
     try:
         root = ET.fromstring(xml_bytes)
     except ET.ParseError as exc:
-        raise ValueError(f"XML nmap malforme : {exc}") from exc
+        raise ValueError(f"XML nmap malformé : {exc}") from exc
     if root.tag != "nmaprun":
         raise ValueError(f"racine XML inattendue : <{root.tag}>")
 
@@ -102,6 +103,10 @@ def parse_xml(xml_bytes: bytes, target: str = "", profile: str = "") -> NmapScan
         except ValueError:
             duration = 0.0
 
+    if not target:
+        target = (root.get("args") or "").split(" ")[-1]
+    scaninfo = root.find("scaninfo[@protocol='tcp']")
+
     hosts = tuple(_parse_host(h) for h in root.findall("host"))
 
     return NmapScan(
@@ -112,4 +117,5 @@ def parse_xml(xml_bytes: bytes, target: str = "", profile: str = "") -> NmapScan
         hosts=hosts,
         nmap_version=version,
         xml_path=None,
+        scanned_ports=scaninfo.get("services") if scaninfo is not None else None,
     )

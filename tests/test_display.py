@@ -9,6 +9,7 @@ from rich.console import Console
 
 from syffer.cli import display
 from syffer.core.models import (
+    Cve,
     Host,
     NmapHost,
     NmapPort,
@@ -21,7 +22,8 @@ from syffer.core.models import (
 @pytest.fixture()
 def output(monkeypatch: pytest.MonkeyPatch) -> io.StringIO:
     buffer = io.StringIO()
-    monkeypatch.setattr(display, "_console", Console(file=buffer, width=200))
+    for name in ("_console", "_messages"):
+        monkeypatch.setattr(display, name, Console(file=buffer, width=200))
     return buffer
 
 
@@ -66,6 +68,22 @@ def test_script_outputs_are_displayed_literally(output):
 def test_error_message_is_displayed_literally(output):
     display.error("echec [/oops]")
     assert "echec [/oops]" in output.getvalue()
+
+
+@pytest.mark.parametrize("width", [80, 200])
+def test_cve_columns_stay_readable(monkeypatch, width):
+    buffer = io.StringIO()
+    monkeypatch.setattr(display, "_console", Console(file=buffer, width=width))
+    cves = (Cve("CVE-2020-12345", 9.8, "CRITICAL", "Une description très longue. " * 20),)
+    display.render_nmap_scan(_scan(_port(service="http", cves=cves)))
+    assert "CVE-2020-12345" in buffer.getvalue()
+    assert "9.8" in buffer.getvalue()
+    assert "Port 80, http : 1 CVE possible\n" in "\n".join(x.strip() for x in buffer.getvalue().splitlines()) + "\n"
+
+
+def test_no_cve_found_is_not_presented_as_safe(output):
+    display.render_nmap_scan(_scan(_port(product="vsftpd", version="3.0.3", cves=())))
+    assert "ne prouve pas" in output.getvalue()
 
 
 def test_render_scan_without_vendor(output):

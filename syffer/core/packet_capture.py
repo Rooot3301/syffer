@@ -1,4 +1,4 @@
-"""Capture de paquets reseau avec filtres BPF."""
+"""Capture de paquets réseau avec filtres BPF."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 
 def summarize_packet(index: int, packet: Any) -> PacketSummary:
-    """Convertit un paquet scapy en PacketSummary serialisable."""
+    """Convertit un paquet scapy en PacketSummary sérialisable."""
     try:
         summary = packet.summary()
     except Exception:
@@ -46,11 +46,11 @@ def capture(
     iface: str | None = None,
     timeout: int | None = None,
 ) -> tuple[CaptureResult, list[Any]]:
-    """Capture `count` paquets (ou jusqu'a `timeout`s) avec filtre BPF optionnel.
+    """Capture `count` paquets (ou jusqu'à `timeout`s) avec filtre BPF optionnel.
 
-    Retourne (CaptureResult, packets_raw). CaptureResult est serialisable
-    (utilise par les exporters), packets_raw contient les objets scapy
-    bruts (utilises pour l'affichage detaille en session).
+    Retourne (CaptureResult, packets_raw). CaptureResult est sérialisable
+    (utilisé par les exporters), packets_raw contient les objets scapy
+    bruts (utilisés pour l'affichage détaillé en session).
     """
     if bpf_filter is not None:
         bpf_filter = validate_bpf(bpf_filter)
@@ -58,12 +58,12 @@ def capture(
     try:
         packets = sniff(count=count, filter=bpf_filter, iface=iface, timeout=timeout)
     except Scapy_Exception as exc:
-        raise ValueError(f"capture refusee : {exc}") from exc
+        raise ValueError(f"capture refusée : {exc}") from exc
 
     extract = resolve_extract_dir()
     pcap_path = extract / timestamped_name("capture", "pcap")
     wrpcap(str(pcap_path), packets)
-    logger.info("pcap ecrit : %s", pcap_path)
+    logger.info("pcap écrit : %s", pcap_path)
 
     summaries = tuple(summarize_packet(i, p) for i, p in enumerate(packets))
     result = CaptureResult(

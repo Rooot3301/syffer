@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 from syffer.core.models import (
     CaptureResult,
+    Cve,
     GeoInfo,
     Host,
     Interface,
@@ -171,5 +173,18 @@ class TestNmapScanFormatters:
         assert len(lines) == 3
         assert "45.33.32.156" in csv_text
         assert "OpenSSH" in csv_text
-        assert lines[0].endswith(",banner,scripts")
-        assert lines[2].endswith("http-title: Accueil")
+        assert lines[0].endswith(",banner,scripts,cves,host_scripts")
+        assert lines[2].endswith("http-title: Accueil,,http-server-header: Apache/2.4.7")
+
+    def test_csv_keeps_hosts_without_ports(self):
+        host = replace(_sample_nmap().hosts[0], ports=())
+        lines = to_csv(replace(_sample_nmap(), hosts=(host,))).splitlines()
+        assert len(lines) == 2
+        assert lines[1].count(",") == lines[0].count(",")
+
+    def test_cves_are_exported(self):
+        scan = _sample_nmap()
+        port = replace(scan.hosts[0].ports[0], cves=(Cve("CVE-2020-0001", 9.8, "CRITICAL", "Faille"),))
+        scan = replace(scan, hosts=(replace(scan.hosts[0], ports=(port,)),))
+        assert "[CVE-2020-0001] score 9.8 : Faille" in to_txt(scan)
+        assert "CVE-2020-0001" in to_csv(scan)

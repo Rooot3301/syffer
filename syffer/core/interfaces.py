@@ -1,4 +1,4 @@
-"""Enumeration des interfaces reseau (via psutil, cross-platform)."""
+"""Énumération des interfaces réseau (via psutil, cross-platform)."""
 
 from __future__ import annotations
 
@@ -25,10 +25,10 @@ def _family_name(family: int) -> str:
 
 
 def list_interfaces() -> tuple[Interface, ...]:
-    """Enumere les interfaces reseau de la machine.
+    """Énumère les interfaces réseau de la machine.
 
-    Retourne un tuple d'Interface avec adresses, MAC, etat up/down et MTU.
-    Ne fait aucune I/O reseau.
+    Retourne un tuple d'Interface avec adresses, MAC, état up/down et MTU.
+    Ne fait aucune I/O réseau.
     """
     addrs_map = psutil.net_if_addrs()
     stats_map = psutil.net_if_stats()

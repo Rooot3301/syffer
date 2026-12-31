@@ -18,7 +18,7 @@ def safe_filename(name: str) -> str:
     """Renvoie un nom de fichier sanitize, ou leve ValueError.
 
     Rejette les noms vides/blancs, contenant `..`, un separateur de chemin,
-    ou depassant 100 caracteres. Filtre les caracteres non
+    ou dépassant 100 caractères. Filtre les caractères non
     [A-Za-z0-9._-] du nom retourne.
     """
     if not name or not name.strip():
@@ -29,12 +29,12 @@ def safe_filename(name: str) -> str:
         raise ValueError("nom de fichier contient un separateur ou '..'")
     cleaned = _SAFE_FILENAME_CHARS.sub("", name)
     if not cleaned:
-        raise ValueError("nom de fichier vide apres sanitisation")
+        raise ValueError("nom de fichier vide après nettoyage")
     return cleaned
 
 
 def validate_cidr(cidr: str) -> str:
-    """Valide un CIDR IPv4/IPv6 et renvoie sa forme normalisee."""
+    """Valide un CIDR IPv4/IPv6 et renvoie sa forme normalisée."""
     try:
         network = ipaddress.ip_network(cidr, strict=False)
     except (ValueError, TypeError) as exc:
@@ -54,9 +54,9 @@ def validate_ip(ip: str) -> str:
 
 
 def validate_bpf(expr: str) -> str:
-    """Premier filtre sur une expression BPF ; libpcap verifie ensuite la syntaxe.
+    """Premier filtre sur une expression BPF ; libpcap vérifie ensuite la syntaxe.
 
-    `&` et `|` sont acceptes : ce sont des operateurs BPF valides, et
+    `&` et `|` sont acceptés : ce sont des opérateurs BPF valides, et
     l'expression ne passe jamais par un shell.
     """
     if not expr:
@@ -65,7 +65,7 @@ def validate_bpf(expr: str) -> str:
         raise ValueError(f"filtre BPF trop long (max {_MAX_BPF_LEN})")
     for forbidden in _BPF_FORBIDDEN:
         if forbidden in expr:
-            raise ValueError(f"filtre BPF contient un caractere interdit : {forbidden!r}")
+            raise ValueError(f"filtre BPF contient un caractère interdit : {forbidden!r}")
     return expr
 
 
@@ -93,9 +93,9 @@ def validate_target(target: str) -> str:
 
 def validate_ports(spec: str) -> str:
     if not spec:
-        raise ValueError("spec de ports vide")
+        raise ValueError("liste de ports vide")
     if not _PORTS_RE.match(spec):
-        raise ValueError(f"spec de ports invalide : {spec}")
+        raise ValueError(f"liste de ports invalide : {spec}")
     for chunk in spec.split(","):
         if "-" in chunk:
             parts = chunk.split("-")
@@ -104,14 +104,14 @@ def validate_ports(spec: str) -> str:
             try:
                 lo, hi = int(parts[0]), int(parts[1])
             except ValueError as exc:
-                raise ValueError(f"plage non numerique : {chunk}") from exc
+                raise ValueError(f"plage non numérique : {chunk}") from exc
             if not (1 <= lo <= hi <= 65535):
                 raise ValueError(f"plage hors bornes : {chunk}")
         else:
             try:
                 n = int(chunk)
             except ValueError as exc:
-                raise ValueError(f"port non numerique : {chunk}") from exc
+                raise ValueError(f"port non numérique : {chunk}") from exc
             if not (1 <= n <= 65535):
                 raise ValueError(f"port hors bornes : {n}")
     return spec

@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "syffer"
 dynamic = ["version"]
-description = "Outil de recon reseau CLI (capture de paquets, scan ARP, scan nmap, geolocalisation)."
+description = "Reconnaissance réseau en ligne de commande : scan ARP, nmap, comparaison de scans, CVE et capture."
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.10,<4"
@@ -21,6 +21,7 @@ classifiers = [
   "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
   "Topic :: Security",
   "Topic :: System :: Networking :: Monitoring",
 ]

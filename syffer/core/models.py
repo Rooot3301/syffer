@@ -1,4 +1,4 @@
-"""Dataclasses partagees entre core, reports et cli."""
+"""Dataclasses partagées entre core, reports et cli."""
 
 from __future__ import annotations
 
@@ -84,6 +84,18 @@ class NmapScript:
 
 
 @dataclass(frozen=True, slots=True)
+class Cve:
+    id: str
+    score: float | None
+    severity: str | None
+    summary: str
+
+    @property
+    def url(self) -> str:
+        return f"https://nvd.nist.gov/vuln/detail/{self.id}"
+
+
+@dataclass(frozen=True, slots=True)
 class NmapPort:
     port: int
     proto: str
@@ -93,6 +105,9 @@ class NmapPort:
     version: str | None
     banner: str | None
     scripts: tuple[NmapScript, ...] = ()
+    cpes: tuple[str, ...] = ()
+    # None : pas de recherche faite ou recherche en échec. () : aucune CVE trouvée.
+    cves: tuple[Cve, ...] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,3 +130,19 @@ class NmapScan:
     hosts: tuple[NmapHost, ...]
     nmap_version: str | None
     xml_path: Path | None
+    scanned_ports: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Change:
+    kind: str
+    host: str
+    detail: str
+
+
+@dataclass(frozen=True, slots=True)
+class ScanDiff:
+    old: str
+    new: str
+    changes: tuple[Change, ...]
+    warnings: tuple[str, ...] = ()

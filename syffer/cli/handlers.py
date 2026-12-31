@@ -1,55 +1,45 @@
-"""Handlers du menu interactif."""
+"""Actions du menu. Les erreurs attendues sont affichées par la boucle du menu."""
 
 from __future__ import annotations
 
-import questionary
-
 from syffer import config
-from syffer.cli import display, prompts
-from syffer.cli.exporting import offer_export
+from syffer.cli import display, prompts, submenu_nmap
+from syffer.cli.exporting import offer_export, save_arp_scan
 from syffer.cli.session import Session
-from syffer.core import geolocation, network_info, network_scan, packet_capture
-from syffer.core.geolocation import GeolocationError
+from syffer.core import geolocation, network_info, network_scan, nmap_tool, packet_capture, scan_diff
+from syffer.core.interfaces import list_interfaces
+from syffer.reports.loader import load_scan, saved_scans
 from syffer.utils import logging_setup
+from syffer.utils.paths import resolve_extract_dir
 
 
 def handle_capture(session: Session) -> None:
-    count = prompts.ask_int("Nombre de paquets a capturer", default=config.DEFAULT_CAPTURE_COUNT)
+    iface = prompts.ask_interface(list_interfaces())
+    count = prompts.ask_int("Nombre de paquets", default=config.DEFAULT_CAPTURE_COUNT)
+    timeout = prompts.ask_int("Durée maximale en secondes", default=config.DEFAULT_CAPTURE_TIMEOUT)
     bpf = prompts.ask_bpf()
-    try:
-        result, raw = packet_capture.capture(count=count, bpf_filter=bpf)
-    except PermissionError:
-        display.error("permissions insuffisantes (essayez en root/admin)")
-        return
-    except OSError as exc:
-        display.error(f"erreur reseau : {exc}")
-        return
-    except ValueError as exc:
-        display.error(str(exc))
-        return
+    with display.status("Capture en cours"):
+        result, raw = packet_capture.capture(count=count, bpf_filter=bpf, iface=iface, timeout=timeout)
 
     session.captured_packets = raw
-    session.last_capture = result
     display.render_capture(result)
-    offer_export(result)
+    if raw:
+        offer_export(result)
 
 
 def handle_scan(session: Session) -> None:
     cidr = prompts.ask_cidr()
-    try:
+    with display.status("Scan ARP en cours"):
         result = network_scan.arp_scan(cidr, timeout=config.DEFAULT_ARP_TIMEOUT)
-    except PermissionError:
-        display.error("permissions insuffisantes (essayez en root/admin)")
-        return
-    except OSError as exc:
-        display.error(f"erreur reseau : {exc}")
-        return
-    except ValueError as exc:
-        display.error(str(exc))
-        return
-
+    save_arp_scan(result)
     display.render_scan(result)
+    if not result.hosts:
+        return
     offer_export(result)
+    if nmap_tool.is_available():
+        target = prompts.ask_host(result.hosts)
+        if target is not None:
+            submenu_nmap.run(session, target=target)
 
 
 def handle_info(session: Session) -> None:
@@ -58,43 +48,38 @@ def handle_info(session: Session) -> None:
     offer_export(info)
 
 
-def handle_local_ip(session: Session) -> None:
-    ip = network_info.get_local_ip()
-    if ip is None:
-        display.error("IP locale non determinable")
-    else:
-        display.success(f"IP locale : {ip}")
-
-
 def handle_geo(session: Session) -> None:
-    ip = prompts.ask_ip()
-    try:
-        info = geolocation.lookup(ip)
-    except GeolocationError as exc:
-        display.error(f"echec geolocation : {exc}")
-        return
-    except ValueError as exc:
-        display.error(str(exc))
-        return
+    info = geolocation.lookup(prompts.ask_ip())
     display.render_geo(info)
     offer_export(info)
 
 
 def handle_packet_details(session: Session) -> None:
     if not session.captured_packets:
-        display.error("aucun paquet capture dans cette session (option 1 d'abord)")
+        display.error("aucun paquet en mémoire : lancez d'abord une capture")
         return
-    index = prompts.ask_int("Index du paquet a afficher (0-base)", default=0, minimum=0)
-    if index >= len(session.captured_packets):
-        display.error(f"index hors limites (0..{len(session.captured_packets) - 1})")
+    last = len(session.captured_packets) - 1
+    index = prompts.ask_int(f"Numéro du paquet (0 à {last})", default=0, minimum=0)
+    if index > last:
+        display.error(f"numéro hors limites (0 à {last})")
         return
     display.render_packet_details(session.captured_packets[index])
 
 
-def handle_settings(session: Session) -> None:
-    new_verbose = questionary.confirm("Activer les logs verbeux ?", default=session.verbose).ask()
-    if new_verbose is None:
+def handle_diff(session: Session) -> None:
+    files = saved_scans(resolve_extract_dir())
+    if len(files) < 2:
+        display.error("il faut au moins deux scans enregistrés pour comparer")
         return
-    session.verbose = bool(new_verbose)
+    new = prompts.ask_scan_file("Scan le plus récent", files)
+    old = prompts.ask_scan_file("Scan de référence, plus ancien", [f for f in files if f != new])
+    result = scan_diff.compare(load_scan(old), load_scan(new), old.name, new.name)
+    display.render_diff(result)
+    if result.changes:
+        offer_export(result)
+
+
+def handle_settings(session: Session) -> None:
+    session.verbose = prompts.ask_confirm("Afficher les logs détaillés ?", default=session.verbose)
     logging_setup.configure(verbose=session.verbose)
-    display.success(f"mode verbeux : {'ON' if session.verbose else 'OFF'}")
+    display.success(f"logs détaillés {'activés' if session.verbose else 'désactivés'}")

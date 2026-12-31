@@ -1,9 +1,15 @@
-"""Prompts questionary avec validation."""
+"""Questions posées dans le menu, avec validation."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
 import questionary
 
+from syffer.core.models import Host, Interface
+from syffer.reports.exporter import FORMATS
 from syffer.utils.validation import (
     safe_filename,
     validate_bpf,
@@ -14,115 +20,98 @@ from syffer.utils.validation import (
 )
 
 
-def _validate_or_error(func):
-    def inner(value: str) -> bool | str:
+def _ask(question: questionary.Question) -> Any:
+    """Pose la question. Ctrl+C ramène au menu."""
+    answer = question.ask()
+    if answer is None:
+        raise KeyboardInterrupt
+    return answer
+
+
+def _ask_text(message: str, validator: Callable[[str], str], default: str = "") -> str:
+    def validate(value: str) -> bool | str:
         try:
-            func(value)
+            validator(value)
         except ValueError as exc:
             return str(exc)
         return True
-    return inner
+
+    return validator(_ask(questionary.text(message, default=default, validate=validate)))
 
 
-def ask_cidr() -> str:
-    answer = questionary.text(
-        "Plage CIDR a scanner (ex: 192.168.1.0/24)",
-        validate=_validate_or_error(validate_cidr),
-    ).ask()
-    if answer is None:
-        raise KeyboardInterrupt
-    return validate_cidr(answer)
-
-
-def ask_ip() -> str:
-    answer = questionary.text(
-        "Adresse IP publique",
-        validate=_validate_or_error(validate_ip),
-    ).ask()
-    if answer is None:
-        raise KeyboardInterrupt
-    return validate_ip(answer)
-
-
-def ask_bpf() -> str | None:
-    if not questionary.confirm("Utiliser un filtre BPF ?", default=False).ask():
-        return None
-    answer = questionary.text(
-        "Expression BPF (ex: tcp port 443)",
-        validate=_validate_or_error(validate_bpf),
-    ).ask()
-    if answer is None:
-        raise KeyboardInterrupt
-    return validate_bpf(answer)
+def ask_confirm(message: str, default: bool) -> bool:
+    return bool(_ask(questionary.confirm(message, default=default)))
 
 
 def ask_int(message: str, default: int, minimum: int = 1) -> int:
-    def _validate(value: str) -> bool | str:
+    def validate(value: str) -> bool | str:
         try:
-            n = int(value)
-            if n < minimum:
-                return f"doit etre >= {minimum}"
+            number = int(value)
         except ValueError:
-            return "entier requis"
-        return True
+            return "nombre entier attendu"
+        return True if number >= minimum else f"doit être supérieur ou égal à {minimum}"
 
-    answer = questionary.text(message, default=str(default), validate=_validate).ask()
-    if answer is None:
-        raise KeyboardInterrupt
-    return int(answer)
+    return int(_ask(questionary.text(message, default=str(default), validate=validate)))
 
 
-def ask_export() -> tuple[str, str] | None:
-    fmt = questionary.select(
-        "Exporter le rapport ?",
-        choices=["Aucun", "txt", "json", "csv"],
-        default="Aucun",
-    ).ask()
-    if fmt is None:
-        raise KeyboardInterrupt
-    if fmt == "Aucun":
-        return None
-    name = questionary.text(
-        "Nom du fichier (sans extension)",
-        validate=_validate_or_error(safe_filename),
-    ).ask()
-    if name is None:
-        raise KeyboardInterrupt
-    return fmt, safe_filename(name)
+def ask_cidr() -> str:
+    return _ask_text("Réseau à scanner (ex : 192.168.1.0/24)", validate_cidr)
+
+
+def ask_ip() -> str:
+    return _ask_text("Adresse IP publique", validate_ip)
 
 
 def ask_target() -> str:
-    answer = questionary.text(
-        "Cible (IP, CIDR ou hostname, ex: scanme.nmap.org)",
-        validate=_validate_or_error(validate_target),
-    ).ask()
-    if answer is None:
-        raise KeyboardInterrupt
-    return validate_target(answer)
+    return _ask_text("Cible (IP, réseau ou nom, ex : scanme.nmap.org)", validate_target)
 
 
 def ask_ports() -> str:
-    answer = questionary.text(
-        "Ports a scanner (ex: 22,80,1000-2000)",
-        default="1-1024",
-        validate=_validate_or_error(validate_ports),
-    ).ask()
-    if answer is None:
-        raise KeyboardInterrupt
-    return validate_ports(answer)
+    return _ask_text("Ports à scanner (ex : 22,80,1000-2000)", validate_ports, default="1-1024")
+
+
+def ask_bpf() -> str | None:
+    if not ask_confirm("Utiliser un filtre BPF ?", default=False):
+        return None
+    return _ask_text("Filtre BPF (ex : tcp port 443)", validate_bpf)
+
+
+def ask_interface(interfaces: tuple[Interface, ...]) -> str | None:
+    """Fait choisir une interface active. None : celle par défaut."""
+    choices = [questionary.Choice("Par défaut", value="")]
+    for iface in interfaces:
+        address = next((a.address for a in iface.addresses if a.family == "AF_INET"), None)
+        if iface.is_up and address:
+            choices.append(questionary.Choice(f"{iface.name} ({address})", value=iface.name))
+    return _ask(questionary.select("Interface à écouter", choices=choices)) or None
 
 
 def ask_custom_flags() -> tuple[str, ...]:
-    """Fait cocher les options nmap et renvoie les flags correspondants."""
-    flags = questionary.checkbox(
-        "Options nmap a activer",
+    """Fait cocher les options nmap et renvoie celles choisies."""
+    return tuple(_ask(questionary.checkbox(
+        "Options nmap à activer",
         choices=[
-            questionary.Choice("Service + version (-sV)", value="-sV", checked=True),
-            questionary.Choice("Scripts NSE par defaut (-sC)", value="-sC"),
-            questionary.Choice("OS detection (-O, requiert admin)", value="-O"),
-            questionary.Choice("Skip host discovery (-Pn)", value="-Pn"),
+            questionary.Choice("Services et versions (-sV)", value="-sV", checked=True),
+            questionary.Choice("Scripts NSE par défaut (-sC)", value="-sC"),
+            questionary.Choice("Détection de l'OS (-O, admin requis)", value="-O"),
+            questionary.Choice("Ne pas vérifier que la cible répond (-Pn)", value="-Pn"),
         ],
-    ).ask()
-    if flags is None:
-        raise KeyboardInterrupt
-    return tuple(flags)
+    )))
+
+
+def ask_host(hosts: tuple[Host, ...]) -> str | None:
+    """Fait choisir une machine à scanner avec nmap. None : aucune."""
+    choices = [questionary.Choice("Aucune, continuer", value="")]
+    choices += [questionary.Choice(f"{h.ip} ({h.vendor or h.mac})", value=h.ip) for h in hosts]
+    return _ask(questionary.select("Scanner une machine avec nmap ?", choices=choices)) or None
+
+
+def ask_scan_file(message: str, files: list[Path]) -> Path:
+    return _ask(questionary.select(message, choices=[questionary.Choice(f.name, value=f) for f in files]))
+
+
+def ask_export() -> tuple[str, str] | None:
+    fmt = _ask(questionary.select("Exporter le rapport ?", choices=["Non", *FORMATS]))
+    if fmt == "Non":
+        return None
+    return fmt, _ask_text("Nom du fichier (sans extension)", safe_filename)

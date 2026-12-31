@@ -7,9 +7,9 @@ import logging
 from syffer.utils.logging_setup import configure
 
 
-def test_configure_sets_info_by_default():
+def test_configure_only_shows_warnings_by_default():
     configure(verbose=False)
-    assert logging.getLogger().level == logging.INFO
+    assert logging.getLogger().level == logging.WARNING
 
 
 def test_configure_verbose_sets_debug():

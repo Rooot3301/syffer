@@ -1,4 +1,4 @@
-"""Scan ARP du reseau local via scapy."""
+"""Scan ARP du réseau local via scapy."""
 
 from __future__ import annotations
 
@@ -23,12 +23,12 @@ def lookup_vendor(mac: str) -> str | None:
     if _MANUF is None:
         return None
     _short, vendor = _MANUF.lookup(mac)
-    # scapy renvoie la MAC elle-meme quand le prefixe est inconnu.
+    # scapy renvoie la MAC elle-même quand le préfixe est inconnu.
     return None if vendor == mac else vendor
 
 
 def arp_scan(cidr: str, timeout: int = 3) -> ScanResult:
-    """Envoie un ARP broadcast sur le CIDR et collecte les reponses."""
+    """Envoie un ARP broadcast sur le CIDR et collecte les réponses."""
     normalized = validate_cidr(cidr)
     logger.debug("arp_scan: cidr=%s timeout=%d", normalized, timeout)
 
@@ -41,7 +41,7 @@ def arp_scan(cidr: str, timeout: int = 3) -> ScanResult:
         Host(ip=reply.psrc, mac=reply.hwsrc, vendor=lookup_vendor(reply.hwsrc))
         for _sent, reply in answered
     )
-    logger.info("scan ARP termine : %d hosts en %.2fs", len(hosts), duration)
+    logger.info("scan ARP terminé : %d hosts en %.2fs", len(hosts), duration)
 
     return ScanResult(
         cidr=normalized,

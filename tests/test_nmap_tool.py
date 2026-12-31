@@ -1,109 +1,92 @@
-"""Tests de syffer.core.nmap_tool."""
+"""Tests de syffer.core.nmap_tool, avec un faux nmap écrit en Python."""
 
 from __future__ import annotations
 
-from unittest.mock import MagicMock
+import subprocess
+import sys
+from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
-from syffer.core.nmap_tool import (
-    AGGRESSIVE,
-    OS_DETECTION,
-    QUICK,
-    SERVICE_VERSION,
-    NmapTool,
-)
+from syffer.core import nmap_tool
+from syffer.core.nmap_tool import FULL_TCP, PROFILES, QUICK, SERVICE_VERSION, build_args, run_scan
+
+_XML = Path("out.xml")
 
 
-def test_available_false(mocker):
-    mocker.patch("shutil.which", return_value=None)
-    assert NmapTool().available() is False
+@pytest.fixture()
+def fake_nmap(monkeypatch: pytest.MonkeyPatch):
+    """Remplace nmap par un script Python."""
+
+    def install(script: str) -> None:
+        real_popen = subprocess.Popen
+        monkeypatch.setattr("shutil.which", lambda name: "nmap")
+        monkeypatch.setattr(
+            nmap_tool.subprocess, "Popen",
+            lambda args, **kwargs: real_popen([sys.executable, "-c", script, *args[1:]], **kwargs),
+        )
+
+    return install
 
 
-def test_run_scan_refuses_when_missing(mocker):
-    mocker.patch("shutil.which", return_value=None)
-    with pytest.raises(FileNotFoundError):
-        NmapTool().run_scan(target="1.2.3.4", profile=QUICK)
+def test_build_args_keeps_target_last():
+    args = build_args("1.2.3.4", QUICK, _XML)
+    assert args[:2] == ["-T4", "-F"]
+    assert args[args.index("-oX") + 1] == "out.xml"
+    assert args[-1] == "1.2.3.4"
+    assert "-6" not in args
 
 
-def test_run_scan_builds_command_with_quick_profile(mocker):
-    mocker.patch("shutil.which", return_value="/usr/bin/nmap")
-    completed = MagicMock()
-    completed.returncode = 0
-    completed.stdout = b"<nmaprun/>"
-    completed.stderr = b""
-    mock_run = mocker.patch("subprocess.run", return_value=completed)
-
-    result = NmapTool().run_scan(target="1.2.3.4", profile=QUICK)
-
-    assert result == b"<nmaprun/>"
-    called_args = mock_run.call_args.args[0]
-    assert called_args[0] == "/usr/bin/nmap"
-    assert "-T4" in called_args
-    assert "-F" in called_args
-    assert "-oX" in called_args
-    assert "-" in called_args
-    assert "1.2.3.4" in called_args
+@pytest.mark.parametrize("profile", [QUICK, FULL_TCP])
+def test_build_args_custom_ports_replace_profile_ports(profile):
+    args = build_args("1.2.3.4", profile, _XML, ports="22,80")
+    assert "-F" not in args and "-p-" not in args
+    assert args[args.index("-p") + 1] == "22,80"
 
 
-def test_run_scan_appends_ports(mocker):
-    mocker.patch("shutil.which", return_value="/usr/bin/nmap")
-    completed = MagicMock(returncode=0, stdout=b"<nmaprun/>", stderr=b"")
-    mock_run = mocker.patch("subprocess.run", return_value=completed)
-
-    NmapTool().run_scan(target="1.2.3.4", profile=SERVICE_VERSION, ports="22,80")
-    called_args = mock_run.call_args.args[0]
-    assert "-p" in called_args
-    p_index = called_args.index("-p")
-    assert called_args[p_index + 1] == "22,80"
+@pytest.mark.parametrize("target", ["::1", "2001:db8::/120"])
+def test_build_args_enables_ipv6(target):
+    assert "-6" in build_args(target, QUICK, _XML)
 
 
-def test_run_scan_rejects_unsafe_target(mocker):
-    mocker.patch("shutil.which", return_value="/usr/bin/nmap")
-    mocker.patch("subprocess.run")
+@pytest.mark.parametrize("target", ["1.2.3.4; rm -rf /", "-iL", ""])
+def test_build_args_rejects_unsafe_target(target):
     with pytest.raises(ValueError):
-        NmapTool().run_scan(target="1.2.3.4; rm -rf /", profile=QUICK)
+        build_args(target, QUICK, _XML)
 
 
-def test_run_scan_rejects_target_looking_like_a_flag(mocker):
-    mocker.patch("shutil.which", return_value="/usr/bin/nmap")
-    mocker.patch("subprocess.run")
-    with pytest.raises(ValueError):
-        NmapTool().run_scan(target="-iL", profile=QUICK)
+def test_full_scan_has_more_time_than_quick():
+    assert FULL_TCP.timeout > SERVICE_VERSION.timeout > QUICK.timeout
+    assert set(PROFILES) == {"quick", "full", "service", "os", "aggressive"}
 
 
-def test_run_scan_raises_on_nonzero_exit(mocker):
-    mocker.patch("shutil.which", return_value="/usr/bin/nmap")
-    mocker.patch(
-        "subprocess.run",
-        return_value=MagicMock(returncode=1, stdout=b"", stderr=b"boom"),
-    )
-    with pytest.raises(RuntimeError):
-        NmapTool().run_scan(target="1.2.3.4", profile=QUICK)
-
-
-def test_version_parses_output(mocker):
-    mocker.patch("shutil.which", return_value="/usr/bin/nmap")
-    mocker.patch(
-        "subprocess.run",
-        return_value=MagicMock(
-            returncode=0,
-            stdout=b"Nmap version 7.94 ( https://nmap.org )\n",
-            stderr=b"",
-        ),
-    )
-    assert NmapTool().version() == "7.94"
-
-
-def test_version_none_when_missing(mocker):
+def test_run_scan_requires_nmap(mocker):
     mocker.patch("shutil.which", return_value=None)
-    assert NmapTool().version() is None
+    with pytest.raises(FileNotFoundError, match="nmap.org"):
+        run_scan("1.2.3.4", QUICK, _XML)
 
 
-def test_aggressive_profile_contains_A_flag():
-    assert "-A" in AGGRESSIVE
+def test_run_scan_reports_progress(fake_nmap):
+    fake_nmap("print('SYN Stealth Scan Timing: About 42.50% done; ETC: 10:00')")
+    seen = []
+    run_scan("1.2.3.4", QUICK, _XML, on_progress=lambda phase, percent: seen.append((phase, percent)))
+    assert seen == [("SYN Stealth Scan", 42.5)]
 
 
-def test_os_detection_profile_contains_O_and_Pn():
-    assert "-O" in OS_DETECTION
-    assert "-Pn" in OS_DETECTION
+def test_run_scan_raises_with_nmap_message(fake_nmap):
+    fake_nmap("import sys; print('requires root privileges'); sys.exit(1)")
+    with pytest.raises(RuntimeError, match="requires root privileges"):
+        run_scan("1.2.3.4", QUICK, _XML)
+
+
+def test_run_scan_raises_when_name_is_unknown(fake_nmap):
+    fake_nmap("print('Failed to resolve \"absent.test\".')")
+    with pytest.raises(RuntimeError, match="nom introuvable"):
+        run_scan("absent.test", QUICK, _XML)
+
+
+def test_run_scan_stops_after_timeout(fake_nmap):
+    fake_nmap("import time; time.sleep(30)")
+    with pytest.raises(subprocess.TimeoutExpired):
+        run_scan("1.2.3.4", replace(QUICK, timeout=0), _XML)
