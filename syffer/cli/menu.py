@@ -6,7 +6,7 @@ import logging
 
 import questionary
 
-from syffer.cli import display, handlers
+from syffer.cli import display, handlers, submenu_nmap
 from syffer.cli.session import Session
 
 logger = logging.getLogger(__name__)
@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 _CHOICES = [
     ("Capture de paquets", handlers.handle_capture),
     ("Scan du reseau (ARP)", handlers.handle_scan),
-    ("Scan avance (nmap)", handlers.handle_nmap_scan),
+    ("Scan avance (nmap)", submenu_nmap.run),
     ("Informations reseau de la machine", handlers.handle_info),
     ("Adresse IP locale", handlers.handle_local_ip),
     ("Geolocaliser une IP publique", handlers.handle_geo),
@@ -35,9 +35,7 @@ def run(session: Session | None = None) -> int:
             ).ask()
         except KeyboardInterrupt:
             return 130
-        if choice is None or choice == "Quitter":
-            return 0
-        handler = dict(_CHOICES)[choice]
+        handler = dict(_CHOICES).get(choice)
         if handler is None:
             return 0
         try:

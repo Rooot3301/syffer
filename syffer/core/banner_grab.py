@@ -22,7 +22,7 @@ def grab_banner(ip: str, port: int, timeout: float = 2.0) -> str | None:
         with socket.create_connection((ip, port), timeout=timeout) as sock:
             sock.settimeout(timeout)
             data = sock.recv(_BUF_SIZE)
-    except (OSError, socket.timeout) as exc:
+    except OSError as exc:
         logger.debug("banner %s:%d echec : %s", ip, port, exc)
         return None
     if not data:

@@ -8,7 +8,10 @@ import re
 _SAFE_FILENAME_CHARS = re.compile(r"[^A-Za-z0-9._-]")
 _MAX_FILENAME_LEN = 100
 _MAX_BPF_LEN = 200
-_BPF_FORBIDDEN = ("`", ";", "|", "&", "$", "\n", "\r")
+_BPF_FORBIDDEN = ("`", ";", "$", "\n", "\r")
+_HOSTNAME_RE = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9-.]*[A-Za-z0-9])?$")
+_MAX_HOSTNAME_LEN = 253
+_PORTS_RE = re.compile(r"^[0-9,\-]+$")
 
 
 def safe_filename(name: str) -> str:
@@ -51,7 +54,11 @@ def validate_ip(ip: str) -> str:
 
 
 def validate_bpf(expr: str) -> str:
-    """Valide une expression BPF (defense minimale contre injection)."""
+    """Premier filtre sur une expression BPF ; libpcap verifie ensuite la syntaxe.
+
+    `&` et `|` sont acceptes : ce sont des operateurs BPF valides, et
+    l'expression ne passe jamais par un shell.
+    """
     if not expr:
         raise ValueError("filtre BPF vide")
     if len(expr) > _MAX_BPF_LEN:
@@ -60,11 +67,6 @@ def validate_bpf(expr: str) -> str:
         if forbidden in expr:
             raise ValueError(f"filtre BPF contient un caractere interdit : {forbidden!r}")
     return expr
-
-
-_HOSTNAME_RE = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9-.]*[A-Za-z0-9])?$")
-_MAX_HOSTNAME_LEN = 253
-_PORTS_RE = re.compile(r"^[0-9,\-]+$")
 
 
 def validate_hostname(name: str) -> str:

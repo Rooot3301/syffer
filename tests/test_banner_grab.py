@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import socket
 from unittest.mock import MagicMock
 
 from syffer.core.banner_grab import grab_banner
@@ -19,7 +18,7 @@ def test_grab_banner_returns_stripped_string(mocker):
 
 
 def test_grab_banner_returns_none_on_timeout(mocker):
-    mocker.patch("socket.create_connection", side_effect=socket.timeout())
+    mocker.patch("socket.create_connection", side_effect=TimeoutError())
     assert grab_banner("1.2.3.4", 22) is None
 
 

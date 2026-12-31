@@ -61,8 +61,15 @@ def test_run_scan_appends_ports(mocker):
 def test_run_scan_rejects_unsafe_target(mocker):
     mocker.patch("shutil.which", return_value="/usr/bin/nmap")
     mocker.patch("subprocess.run")
-    with pytest.raises(AssertionError):
+    with pytest.raises(ValueError):
         NmapTool().run_scan(target="1.2.3.4; rm -rf /", profile=QUICK)
+
+
+def test_run_scan_rejects_target_looking_like_a_flag(mocker):
+    mocker.patch("shutil.which", return_value="/usr/bin/nmap")
+    mocker.patch("subprocess.run")
+    with pytest.raises(ValueError):
+        NmapTool().run_scan(target="-iL", profile=QUICK)
 
 
 def test_run_scan_raises_on_nonzero_exit(mocker):

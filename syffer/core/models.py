@@ -92,6 +92,7 @@ class NmapPort:
     product: str | None
     version: str | None
     banner: str | None
+    scripts: tuple[NmapScript, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

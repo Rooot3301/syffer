@@ -61,17 +61,19 @@ def test_run_dispatches_to_port_scan(mocker, tmp_extract_dir: Path):
     assert kwargs["profile_name"] == "Quick"
 
 
-def test_build_custom_profile_all_toggles():
-    profile = submenu_nmap._build_custom_profile(True, True, True, True)
-    assert "-sV" in profile
-    assert "-sC" in profile
-    assert "-O" in profile
-    assert "-Pn" in profile
+def test_run_custom_adds_ports_and_flags(mocker, tmp_extract_dir: Path):
+    mocker.patch("syffer.cli.submenu_nmap.nt.NmapTool")
+    mocker.patch("questionary.select", return_value=MagicMock(ask=lambda: "Custom"))
+    mocker.patch("questionary.confirm", return_value=MagicMock(ask=lambda: False))
+    mocker.patch("questionary.checkbox", return_value=MagicMock(ask=lambda: ["-sV", "-Pn"]))
+    mocker.patch("syffer.cli.prompts.ask_target", return_value="1.2.3.4")
+    mocker.patch("syffer.cli.prompts.ask_ports", return_value="22,80")
+    mocker.patch("syffer.cli.prompts.ask_export", return_value=None)
+    mocker.patch("syffer.cli.display.render_nmap_scan")
+    mock_port_scan = mocker.patch("syffer.cli.submenu_nmap.port_scan")
 
-
-def test_build_custom_profile_none():
-    profile = submenu_nmap._build_custom_profile(False, False, False, False)
-    assert "-sV" not in profile
-    assert "-sC" not in profile
-    assert "-O" not in profile
-    assert "-Pn" not in profile
+    submenu_nmap.run(Session())
+    kwargs = mock_port_scan.call_args.kwargs
+    assert kwargs["profile"] == ("-T4", "-sV", "-Pn")
+    assert kwargs["ports"] == "22,80"
+    assert kwargs["banner"] is False

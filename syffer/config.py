@@ -11,5 +11,3 @@ DEFAULT_CAPTURE_COUNT: int = 10
 DEFAULT_HTTP_TIMEOUT: int = 5
 
 IP_API_URL: str = "http://ip-api.com/json/{ip}"
-
-APP_NAME: str = "Syffer"

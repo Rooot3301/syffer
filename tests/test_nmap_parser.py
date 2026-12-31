@@ -53,6 +53,12 @@ def test_parse_extracts_hostscripts():
     assert any(s.id == "http-server-header" for s in scan.hosts[0].scripts)
 
 
+def test_parse_extracts_port_scripts():
+    scan = parse_xml(_sample_xml())
+    http = next(p for p in scan.hosts[0].ports if p.port == 80)
+    assert [(s.id, s.output) for s in http.scripts] == [("http-title", "Go ahead and ScanMe!")]
+
+
 def test_parse_extracts_hostname():
     scan = parse_xml(_sample_xml())
     assert scan.hosts[0].hostname == "scanme.nmap.org"

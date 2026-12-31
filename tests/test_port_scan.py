@@ -92,3 +92,13 @@ def test_port_scan_validates_ports(mocker, tmp_extract_dir: Path):
 
     with pytest.raises(ValueError):
         port_scan("1.2.3.4", QUICK, profile_name="Quick", ports="99999")
+
+
+def test_port_scan_accepts_long_hostname(mocker, tmp_extract_dir: Path):
+    fake_tool = MagicMock()
+    fake_tool.available.return_value = True
+    fake_tool.run_scan.return_value = _XML
+    mocker.patch("syffer.core.port_scan.NmapTool", return_value=fake_tool)
+
+    scan = port_scan(".".join(["a" * 40] * 4), QUICK, profile_name="Quick")
+    assert scan.xml_path is not None and scan.xml_path.exists()

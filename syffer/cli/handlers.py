@@ -2,33 +2,22 @@
 
 from __future__ import annotations
 
-import logging
+import questionary
 
 from syffer import config
 from syffer.cli import display, prompts
+from syffer.cli.exporting import offer_export
 from syffer.cli.session import Session
 from syffer.core import geolocation, network_info, network_scan, packet_capture
 from syffer.core.geolocation import GeolocationError
-from syffer.reports.exporter import export
 from syffer.utils import logging_setup
-
-logger = logging.getLogger(__name__)
-
-
-def _maybe_export(result) -> None:
-    choice = prompts.ask_export()
-    if choice is None:
-        return
-    fmt, name = choice
-    path = export(result, fmt=fmt, name=name)  # type: ignore[arg-type]
-    display.success(f"rapport ecrit : {path}")
 
 
 def handle_capture(session: Session) -> None:
     count = prompts.ask_int("Nombre de paquets a capturer", default=config.DEFAULT_CAPTURE_COUNT)
     bpf = prompts.ask_bpf()
     try:
-        result, raw = packet_capture.capture(count=count, bpf_filter=bpf, iface=None, timeout=None)
+        result, raw = packet_capture.capture(count=count, bpf_filter=bpf)
     except PermissionError:
         display.error("permissions insuffisantes (essayez en root/admin)")
         return
@@ -42,7 +31,7 @@ def handle_capture(session: Session) -> None:
     session.captured_packets = raw
     session.last_capture = result
     display.render_capture(result)
-    _maybe_export(result)
+    offer_export(result)
 
 
 def handle_scan(session: Session) -> None:
@@ -60,13 +49,13 @@ def handle_scan(session: Session) -> None:
         return
 
     display.render_scan(result)
-    _maybe_export(result)
+    offer_export(result)
 
 
 def handle_info(session: Session) -> None:
     info = network_info.get_network_info()
     display.render_info(info)
-    _maybe_export(info)
+    offer_export(info)
 
 
 def handle_local_ip(session: Session) -> None:
@@ -88,14 +77,14 @@ def handle_geo(session: Session) -> None:
         display.error(str(exc))
         return
     display.render_geo(info)
-    _maybe_export(info)
+    offer_export(info)
 
 
 def handle_packet_details(session: Session) -> None:
     if not session.captured_packets:
         display.error("aucun paquet capture dans cette session (option 1 d'abord)")
         return
-    index = prompts.ask_int("Index du paquet a afficher (0-base)", default=0)
+    index = prompts.ask_int("Index du paquet a afficher (0-base)", default=0, minimum=0)
     if index >= len(session.captured_packets):
         display.error(f"index hors limites (0..{len(session.captured_packets) - 1})")
         return
@@ -103,15 +92,9 @@ def handle_packet_details(session: Session) -> None:
 
 
 def handle_settings(session: Session) -> None:
-    import questionary
     new_verbose = questionary.confirm("Activer les logs verbeux ?", default=session.verbose).ask()
     if new_verbose is None:
         return
     session.verbose = bool(new_verbose)
     logging_setup.configure(verbose=session.verbose)
     display.success(f"mode verbeux : {'ON' if session.verbose else 'OFF'}")
-
-
-def handle_nmap_scan(session: Session) -> None:
-    from syffer.cli import submenu_nmap
-    submenu_nmap.run(session)

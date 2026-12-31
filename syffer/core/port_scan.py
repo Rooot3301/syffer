@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-import time
+import re
 from dataclasses import replace
 
 from syffer.core.banner_grab import grab_banner
@@ -19,16 +19,15 @@ from syffer.utils.validation import (
 
 logger = logging.getLogger(__name__)
 
+_MAX_SLUG_LEN = 80
+
 
 def _enrich_with_banners(host: NmapHost) -> NmapHost:
-    new_ports = []
-    for p in host.ports:
-        if p.state == "open":
-            banner = grab_banner(host.ip, p.port)
-            new_ports.append(replace(p, banner=banner))
-        else:
-            new_ports.append(p)
-    return replace(host, ports=tuple(new_ports))
+    ports = tuple(
+        replace(p, banner=grab_banner(host.ip, p.port)) if p.state == "open" else p
+        for p in host.ports
+    )
+    return replace(host, ports=ports)
 
 
 def port_scan(
@@ -47,33 +46,18 @@ def port_scan(
         raise FileNotFoundError("nmap requis : https://nmap.org/download.html")
 
     logger.info("nmap scan : target=%s profil=%s", validated_target, profile_name)
-    started = time.time()
     xml_bytes = tool.run_scan(
         target=validated_target,
         profile=profile,
         ports=validated_ports,
         timeout=timeout,
     )
-    duration = time.time() - started
-    logger.info("nmap termine en %.2fs", duration)
 
-    slug = safe_filename(validated_target.replace("/", "-").replace(":", "-"))
+    slug = safe_filename(re.sub(r"[/:]", "-", validated_target)[:_MAX_SLUG_LEN])
     xml_path = resolve_extract_dir() / timestamped_name(f"nmap-{slug}", "xml")
     xml_path.write_bytes(xml_bytes)
 
     scan = parse_xml(xml_bytes, target=validated_target, profile=profile_name)
 
-    if banner:
-        hosts = tuple(_enrich_with_banners(h) for h in scan.hosts)
-    else:
-        hosts = scan.hosts
-
-    return NmapScan(
-        target=scan.target,
-        profile=scan.profile,
-        started_at=scan.started_at,
-        duration_s=scan.duration_s,
-        hosts=hosts,
-        nmap_version=scan.nmap_version,
-        xml_path=xml_path,
-    )
+    hosts = tuple(_enrich_with_banners(h) for h in scan.hosts) if banner else scan.hosts
+    return replace(scan, hosts=hosts, xml_path=xml_path)

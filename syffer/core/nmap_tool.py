@@ -2,14 +2,10 @@
 
 from __future__ import annotations
 
-import logging
 import re
-import shutil
 import subprocess
 
 from syffer.core.external import ExternalTool
-
-logger = logging.getLogger(__name__)
 
 NmapProfile = tuple[str, ...]
 
@@ -20,7 +16,7 @@ OS_DETECTION: NmapProfile = ("-T4", "-O", "-Pn")
 AGGRESSIVE: NmapProfile = ("-T4", "-A")
 CUSTOM_BASE: NmapProfile = ("-T4",)
 
-_SAFE_TARGET_RE = re.compile(r"^[A-Za-z0-9.:/-]+$")
+_SAFE_TARGET_RE = re.compile(r"^[A-Za-z0-9:][A-Za-z0-9.:/-]*$")
 _VERSION_RE = re.compile(r"Nmap version ([0-9.]+)")
 
 
@@ -47,23 +43,15 @@ class NmapTool(ExternalTool):
         ports: str | None = None,
         timeout: int = 300,
     ) -> bytes:
-        binary = shutil.which(self.name)
-        if binary is None:
-            raise FileNotFoundError("nmap requis : https://nmap.org/download.html")
-        assert _SAFE_TARGET_RE.match(target), f"cible non sanitize (bug amont) : {target!r}"
+        if not _SAFE_TARGET_RE.match(target):
+            raise ValueError(f"cible refusee : {target!r}")
 
-        args = [binary, *profile, "-oX", "-", "--stats-every", "2s"]
+        args = [*profile, "-oX", "-"]
         if ports is not None:
             args.extend(["-p", ports])
         args.append(target)
 
-        logger.debug("nmap : %s", args)
-        completed = subprocess.run(
-            args,
-            check=False,
-            capture_output=True,
-            timeout=timeout,
-        )
+        completed = self.run(args, timeout=timeout)
         if completed.returncode != 0:
             stderr = completed.stderr.decode("utf-8", errors="replace")[:500]
             raise RuntimeError(f"nmap exit {completed.returncode} : {stderr}")

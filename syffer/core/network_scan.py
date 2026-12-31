@@ -19,13 +19,12 @@ except Exception:
 
 
 def lookup_vendor(mac: str) -> str | None:
-    """Lookup local du vendor via scapy.data.MANUFDB. None si indisponible."""
+    """Lookup local du vendor via scapy.data.MANUFDB. None si inconnu."""
     if _MANUF is None:
         return None
-    try:
-        return _MANUF._get_manuf(mac)  # type: ignore[attr-defined]
-    except Exception:
-        return None
+    _short, vendor = _MANUF.lookup(mac)
+    # scapy renvoie la MAC elle-meme quand le prefixe est inconnu.
+    return None if vendor == mac else vendor
 
 
 def arp_scan(cidr: str, timeout: int = 3) -> ScanResult:

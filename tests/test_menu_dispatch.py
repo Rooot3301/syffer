@@ -94,3 +94,12 @@ def test_handle_local_ip_failure(mocker):
     mock_error = mocker.patch("syffer.cli.display.error")
     handlers.handle_local_ip(Session())
     mock_error.assert_called_once()
+
+
+def test_handle_packet_details_shows_first_packet(mocker):
+    text = mocker.patch("questionary.text")
+    text.return_value.ask.return_value = "0"
+    mock_render = mocker.patch("syffer.cli.display.render_packet_details")
+    handlers.handle_packet_details(Session(captured_packets=["raw0"]))
+    assert text.call_args.kwargs["validate"]("0") is True
+    mock_render.assert_called_once_with("raw0")

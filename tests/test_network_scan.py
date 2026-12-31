@@ -43,3 +43,11 @@ def test_arp_scan_normalizes_cidr(mocker):
 def test_lookup_vendor_returns_none_when_manuf_missing(mocker):
     mocker.patch("syffer.core.network_scan._MANUF", None)
     assert lookup_vendor("aa:bb:cc:dd:ee:ff") is None
+
+
+def test_lookup_vendor_known():
+    assert "Cisco" in (lookup_vendor("00:00:0c:11:22:33") or "")
+
+
+def test_lookup_vendor_unknown_returns_none():
+    assert lookup_vendor("02:12:34:56:78:9a") is None

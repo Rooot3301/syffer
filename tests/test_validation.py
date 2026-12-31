@@ -8,7 +8,10 @@ from syffer.utils.validation import (
     safe_filename,
     validate_bpf,
     validate_cidr,
+    validate_hostname,
     validate_ip,
+    validate_ports,
+    validate_target,
 )
 
 
@@ -101,9 +104,12 @@ class TestValidateBpf:
         with pytest.raises(ValueError):
             validate_bpf("tcp; rm -rf /")
 
-    def test_rejects_pipe(self):
-        with pytest.raises(ValueError):
-            validate_bpf("tcp | cat /etc/passwd")
+    @pytest.mark.parametrize(
+        "expr",
+        ["tcp[tcpflags] & tcp-syn != 0", "tcp[13] & (1|2) != 0", "tcp && port 80", "udp || icmp"],
+    )
+    def test_accepts_bitwise_and_logical_operators(self, expr):
+        assert validate_bpf(expr) == expr
 
     def test_rejects_newline(self):
         with pytest.raises(ValueError):
@@ -114,11 +120,6 @@ class TestValidateBpf:
             validate_bpf("a" * 201)
 
 
-from syffer.utils.validation import (
-    validate_hostname,
-    validate_ports,
-    validate_target,
-)
 
 
 class TestValidateHostname:

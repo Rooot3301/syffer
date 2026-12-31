@@ -6,7 +6,6 @@ import csv
 import io
 import json
 from dataclasses import asdict
-from typing import Union
 
 from syffer.core.models import (
     CaptureResult,
@@ -16,7 +15,7 @@ from syffer.core.models import (
     ScanResult,
 )
 
-Result = Union[CaptureResult, ScanResult, NetworkInfo, GeoInfo, NmapScan]
+Result = CaptureResult | ScanResult | NetworkInfo | GeoInfo | NmapScan
 
 
 def to_json(result: Result) -> str:
@@ -93,6 +92,8 @@ def to_txt(result: Result) -> str:
                 version = f" {p.product or ''} {p.version or ''}".strip()
                 banner = f" | {p.banner}" if p.banner else ""
                 lines.append(f"  {p.port}/{p.proto} {p.state:<8} {service} {version}{banner}")
+                for s in p.scripts:
+                    lines.append(f"    [script:{s.id}] {s.output}")
             for s in host.scripts:
                 lines.append(f"  [script:{s.id}] {s.output}")
         return "\n".join(lines) + "\n"
@@ -128,7 +129,7 @@ def to_csv(result: Result) -> str:
     elif isinstance(result, NmapScan):
         writer.writerow([
             "host_ip", "hostname", "os_guess", "os_accuracy",
-            "port", "proto", "state", "service", "product", "version", "banner",
+            "port", "proto", "state", "service", "product", "version", "banner", "scripts",
         ])
         for host in result.hosts:
             for p in host.ports:
@@ -137,6 +138,7 @@ def to_csv(result: Result) -> str:
                     host.os_guess or "", host.os_accuracy if host.os_accuracy is not None else "",
                     p.port, p.proto, p.state,
                     p.service or "", p.product or "", p.version or "", p.banner or "",
+                    " | ".join(f"{s.id}: {s.output}" for s in p.scripts),
                 ])
     else:
         raise TypeError(f"type de resultat non supporte : {type(result).__name__}")

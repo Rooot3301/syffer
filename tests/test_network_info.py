@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
-from syffer.core.network_info import get_local_ip, get_network_info
 from syffer.core.models import Interface
+from syffer.core.network_info import get_default_gateway, get_local_ip, get_network_info
 
 
 def test_get_local_ip_returns_string(mocker):
@@ -26,6 +26,18 @@ def test_get_local_ip_returns_none_on_error(mocker):
     mocker.patch("socket.socket", return_value=fake_sock)
 
     assert get_local_ip() is None
+
+
+def test_get_default_gateway(mocker):
+    conf = mocker.patch("syffer.core.network_info.conf")
+    conf.route.route.return_value = ("eth0", "10.0.0.5", "10.0.0.1")
+    assert get_default_gateway() == "10.0.0.1"
+
+
+def test_get_default_gateway_none_without_default_route(mocker):
+    conf = mocker.patch("syffer.core.network_info.conf")
+    conf.route.route.return_value = ("lo", "127.0.0.1", "0.0.0.0")
+    assert get_default_gateway() is None
 
 
 def test_get_network_info_composes(mocker):

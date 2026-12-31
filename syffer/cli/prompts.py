@@ -9,6 +9,8 @@ from syffer.utils.validation import (
     validate_bpf,
     validate_cidr,
     validate_ip,
+    validate_ports,
+    validate_target,
 )
 
 
@@ -54,12 +56,12 @@ def ask_bpf() -> str | None:
     return validate_bpf(answer)
 
 
-def ask_int(message: str, default: int) -> int:
+def ask_int(message: str, default: int, minimum: int = 1) -> int:
     def _validate(value: str) -> bool | str:
         try:
             n = int(value)
-            if n <= 0:
-                return "doit etre > 0"
+            if n < minimum:
+                return f"doit etre >= {minimum}"
         except ValueError:
             return "entier requis"
         return True
@@ -89,9 +91,6 @@ def ask_export() -> tuple[str, str] | None:
     return fmt, safe_filename(name)
 
 
-from syffer.utils.validation import validate_ports, validate_target  # noqa: E402
-
-
 def ask_target() -> str:
     answer = questionary.text(
         "Cible (IP, CIDR ou hostname, ex: scanme.nmap.org)",
@@ -113,21 +112,17 @@ def ask_ports() -> str:
     return validate_ports(answer)
 
 
-def ask_custom_toggles() -> tuple[bool, bool, bool, bool]:
-    choices = questionary.checkbox(
+def ask_custom_flags() -> tuple[str, ...]:
+    """Fait cocher les options nmap et renvoie les flags correspondants."""
+    flags = questionary.checkbox(
         "Options nmap a activer",
         choices=[
-            questionary.Choice("Service + version (-sV)", checked=True),
-            questionary.Choice("Scripts NSE par defaut (-sC)"),
-            questionary.Choice("OS detection (-O, requiert admin)"),
-            questionary.Choice("Skip host discovery (-Pn)"),
+            questionary.Choice("Service + version (-sV)", value="-sV", checked=True),
+            questionary.Choice("Scripts NSE par defaut (-sC)", value="-sC"),
+            questionary.Choice("OS detection (-O, requiert admin)", value="-O"),
+            questionary.Choice("Skip host discovery (-Pn)", value="-Pn"),
         ],
     ).ask()
-    if choices is None:
+    if flags is None:
         raise KeyboardInterrupt
-    return (
-        "Service + version (-sV)" in choices,
-        "Scripts NSE par defaut (-sC)" in choices,
-        "OS detection (-O, requiert admin)" in choices,
-        "Skip host discovery (-Pn)" in choices,
-    )
+    return tuple(flags)

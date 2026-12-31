@@ -1,4 +1,4 @@
-"""Wrapper generique pour outils CLI externes (prepare Phase 1)."""
+"""Wrapper generique pour outils CLI externes."""
 
 from __future__ import annotations
 
@@ -10,11 +10,7 @@ logger = logging.getLogger(__name__)
 
 
 class ExternalTool:
-    """Represente un binaire externe (nmap, tcpdump, ...).
-
-    Phase 0 : structure en place, aucun outil consomme.
-    Phase 1 : sous-classes concretes (NmapTool) branchees dessus.
-    """
+    """Represente un binaire externe present sur le PATH (nmap, ...)."""
 
     def __init__(self, name: str) -> None:
         self.name = name
@@ -22,7 +18,7 @@ class ExternalTool:
     def available(self) -> bool:
         return shutil.which(self.name) is not None
 
-    def run(self, args: list[str], timeout: int = 30) -> subprocess.CompletedProcess:
+    def run(self, args: list[str], timeout: int = 30) -> subprocess.CompletedProcess[bytes]:
         binary = shutil.which(self.name)
         if binary is None:
             raise FileNotFoundError(f"binaire introuvable : {self.name}")

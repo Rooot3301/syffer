@@ -22,7 +22,7 @@ def safe_output_path(name: str, extension: str) -> Path:
     ext = extension.lstrip(".")
     base = resolve_extract_dir()
     candidate = (base / f"{clean}.{ext}").resolve()
-    if not str(candidate).startswith(str(base.resolve())):
+    if not candidate.is_relative_to(base.resolve()):
         raise ValueError("chemin de sortie hors du dossier extract")
     return candidate
 

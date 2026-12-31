@@ -18,6 +18,7 @@ def _parse_port(elem: ET.Element) -> NmapPort:
         product=service_elem.get("product") if service_elem is not None else None,
         version=service_elem.get("version") if service_elem is not None else None,
         banner=None,
+        scripts=_parse_scripts(elem),
     )
 
 

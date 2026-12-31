@@ -6,6 +6,7 @@ import logging
 from typing import Any
 
 from scapy.all import sniff, wrpcap  # type: ignore[import-untyped]
+from scapy.error import Scapy_Exception  # type: ignore[import-untyped]
 
 from syffer.core.models import CaptureResult, PacketSummary
 from syffer.utils.paths import resolve_extract_dir, timestamped_name
@@ -22,7 +23,7 @@ def summarize_packet(index: int, packet: Any) -> PacketSummary:
         summary = repr(packet)
     src = getattr(packet, "src", None)
     dst = getattr(packet, "dst", None)
-    protocol = packet.__class__.__name__ if hasattr(packet, "__class__") else None
+    protocol = type(packet).__name__
     try:
         length = len(packet)
     except Exception:
@@ -54,7 +55,10 @@ def capture(
     if bpf_filter is not None:
         bpf_filter = validate_bpf(bpf_filter)
     logger.debug("capture: count=%d filter=%s iface=%s timeout=%s", count, bpf_filter, iface, timeout)
-    packets = sniff(count=count, filter=bpf_filter, iface=iface, timeout=timeout)
+    try:
+        packets = sniff(count=count, filter=bpf_filter, iface=iface, timeout=timeout)
+    except Scapy_Exception as exc:
+        raise ValueError(f"capture refusee : {exc}") from exc
 
     extract = resolve_extract_dir()
     pcap_path = extract / timestamped_name("capture", "pcap")

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import socket
 
-import psutil
+from scapy.all import conf  # type: ignore[import-untyped]
 
 from syffer.core.interfaces import list_interfaces
 from syffer.core.models import NetworkInfo
@@ -22,18 +22,9 @@ def get_local_ip(timeout: float = 1.0) -> str | None:
 
 
 def get_default_gateway() -> str | None:
-    """Renvoie la passerelle par defaut, ou None si non determinable.
-
-    psutil ne l'expose pas de facon cross-platform ; on renvoie None
-    par defaut (limitation documentee en Phase 0).
-    """
-    try:
-        # Reference psutil pour eviter un import inutilise; extension
-        # possible en Phase suivante via parsing plateforme.
-        _ = getattr(psutil, "net_if_stats", None)
-        return None
-    except Exception:
-        return None
+    """Renvoie la passerelle IPv4 par defaut, ou None s'il n'y en a pas."""
+    _iface, _source, gateway = conf.route.route("0.0.0.0")
+    return None if gateway == "0.0.0.0" else gateway
 
 
 def get_network_info() -> NetworkInfo:

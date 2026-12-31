@@ -11,6 +11,10 @@ from syffer.core.models import (
     Host,
     Interface,
     NetworkInfo,
+    NmapHost,
+    NmapPort,
+    NmapScan,
+    NmapScript,
     PacketSummary,
     ScanResult,
 )
@@ -33,7 +37,8 @@ def _sample_capture() -> CaptureResult:
     return CaptureResult(
         pcap_path=Path("/tmp/x.pcap"),
         packets=(
-            PacketSummary(index=0, timestamp=1.0, summary="TCP", src="1.1.1.1", dst="2.2.2.2", protocol="TCP", length=64),
+            PacketSummary(index=0, timestamp=1.0, summary="TCP", src="1.1.1.1", dst="2.2.2.2",
+                          protocol="TCP", length=64),
         ),
         bpf_filter="tcp",
         iface="eth0",
@@ -114,9 +119,6 @@ class TestToCsv:
         assert len(lines) == 2
 
 
-from syffer.core.models import NmapHost, NmapPort, NmapScan, NmapScript
-
-
 def _sample_nmap() -> NmapScan:
     return NmapScan(
         target="scanme.nmap.org",
@@ -136,7 +138,8 @@ def _sample_nmap() -> NmapScan:
                     NmapPort(port=22, proto="tcp", state="open", service="ssh",
                              product="OpenSSH", version="6.6.1", banner="SSH-2.0"),
                     NmapPort(port=80, proto="tcp", state="open", service="http",
-                             product="Apache", version="2.4.7", banner=None),
+                             product="Apache", version="2.4.7", banner=None,
+                             scripts=(NmapScript(id="http-title", output="Accueil"),)),
                 ),
                 scripts=(NmapScript(id="http-server-header", output="Apache/2.4.7"),),
             ),
@@ -153,11 +156,13 @@ class TestNmapScanFormatters:
         assert "ssh" in text
         assert "OpenSSH" in text
         assert "Linux" in text
+        assert "[script:http-title] Accueil" in text
 
     def test_json_roundtrip(self):
         payload = json.loads(to_json(_sample_nmap()))
         assert payload["target"] == "scanme.nmap.org"
         assert payload["hosts"][0]["ports"][0]["service"] == "ssh"
+        assert payload["hosts"][0]["ports"][1]["scripts"][0]["id"] == "http-title"
 
     def test_csv_flattens_ports(self):
         csv_text = to_csv(_sample_nmap())
@@ -166,3 +171,5 @@ class TestNmapScanFormatters:
         assert len(lines) == 3
         assert "45.33.32.156" in csv_text
         assert "OpenSSH" in csv_text
+        assert lines[0].endswith(",banner,scripts")
+        assert lines[2].endswith("http-title: Accueil")

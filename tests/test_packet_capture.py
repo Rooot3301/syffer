@@ -5,12 +5,16 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from scapy.error import Scapy_Exception
 
 from syffer.core.packet_capture import capture, summarize_packet
 
 
 class _FakePacket:
-    def __init__(self, summary: str = "TCP 1.1.1.1 > 2.2.2.2", src: str = "1.1.1.1", dst: str = "2.2.2.2", length: int = 64):
+    def __init__(
+        self, summary: str = "TCP 1.1.1.1 > 2.2.2.2", src: str = "1.1.1.1",
+        dst: str = "2.2.2.2", length: int = 64,
+    ):
         self._summary = summary
         self._src = src
         self._dst = dst
@@ -56,6 +60,12 @@ def test_capture_passes_valid_bpf(mocker, tmp_extract_dir: Path):
     capture(count=1, bpf_filter="tcp port 443", iface=None, timeout=None)
     kwargs = mock_sniff.call_args.kwargs
     assert kwargs["filter"] == "tcp port 443"
+
+
+def test_capture_reports_filter_rejected_by_libpcap(mocker, tmp_extract_dir: Path):
+    mocker.patch("syffer.core.packet_capture.sniff", side_effect=Scapy_Exception("syntax error"))
+    with pytest.raises(ValueError, match="syntax error"):
+        capture(count=1, bpf_filter="tcp cat")
 
 
 def test_summarize_packet_extracts_fields():
