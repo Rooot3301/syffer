@@ -31,14 +31,14 @@ Il faut Python 3.10 ou plus récent. Selon les options utilisées :
 Avec [pipx](https://pipx.pypa.io/) :
 
 ```bash
-pipx install git+https://github.com/Rooot3301/SYFFER.git
+pipx install git+https://github.com/Rooot3301/syffer.git
 ```
 
 Ou depuis les sources :
 
 ```bash
-git clone https://github.com/Rooot3301/SYFFER.git
-cd SYFFER
+git clone https://github.com/Rooot3301/syffer.git
+cd syffer
 python -m venv .venv
 source .venv/bin/activate    # Windows : .venv\Scripts\Activate.ps1
 pip install -e .

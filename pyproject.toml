@@ -44,8 +44,8 @@ dev = [
 syffer = "syffer.__main__:main"
 
 [project.urls]
-Homepage = "https://github.com/Rooot3301/SYFFER"
-Repository = "https://github.com/Rooot3301/SYFFER"
+Homepage = "https://github.com/Rooot3301/syffer"
+Repository = "https://github.com/Rooot3301/syffer"
 
 [tool.hatch.version]
 path = "syffer/__init__.py"
